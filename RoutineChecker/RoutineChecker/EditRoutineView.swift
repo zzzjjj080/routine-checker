@@ -8,17 +8,10 @@ struct EditRoutineView: View {
 
     @State private var draft: Routine
     @State private var text: String
-    @State private var linkText: String
 
     init(routine: Routine) {
         _draft = State(initialValue: routine)
         _text = State(initialValue: routine.text)
-        _linkText = State(initialValue: routine.link?.absoluteString ?? "")
-    }
-
-    /// 書いてあるのに、ページのアドレスとして読めない
-    private var linkInvalid: Bool {
-        !linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Routine.link(from: linkText) == nil
     }
 
     var body: some View {
@@ -35,43 +28,7 @@ struct EditRoutineView: View {
                 } header: {
                     Text("やること")
                 } footer: {
-                    Text("1行に1つずつ書きます。いつ知らせるかは、一覧の🔔の札から変えられます。")
-                }
-
-                Section {
-                    HStack {
-                        TextField("https://youtu.be/…", text: $linkText)
-                            .keyboardType(.URL)
-                            .textContentType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if linkText.isEmpty {
-                            // コピーしたアドレスをそのまま入れる
-                            PasteButton(payloadType: String.self) { strings in
-                                if let s = strings.first { linkText = s.trimmingCharacters(in: .whitespacesAndNewlines) }
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonBorderShape(.capsule)
-                        } else {
-                            Button {
-                                Haptics.tap()
-                                linkText = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("リンクを消す")
-                        }
-                    }
-                } header: {
-                    Text("リンク（なくてもよい）")
-                } footer: {
-                    if linkInvalid {
-                        Text("ページのアドレスとして読めません。YouTube の「共有」→「コピー」で取ったアドレスを貼ってください。")
-                            .foregroundStyle(.red)
-                    } else {
-                        Text("寝る前のストレッチの動画など、YouTube などのアドレスを貼ると、一覧の札の右に開くボタンが出ます。")
-                    }
+                    Text("1行に1つずつ書きます。項目の後ろに YouTube などのアドレスを貼ると（例：ストレッチ https://youtu.be/…）、その項目の右に開くボタンが出ます。いつ知らせるかは、一覧の🔔の札から変えられます。")
                 }
             }
             .navigationTitle("リストの編集")
@@ -79,7 +36,7 @@ struct EditRoutineView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("やめる") { Haptics.tap(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Haptics.tap(); save() }.bold().disabled(linkInvalid)
+                    Button("保存") { Haptics.tap(); save() }.bold()
                 }
             }
         }
@@ -90,7 +47,6 @@ struct EditRoutineView: View {
         var routine = model.routine(draft.id) ?? draft
         routine.name = draft.name.trimmingCharacters(in: .whitespaces).isEmpty ? "リスト" : draft.name
         routine.setText(text)
-        routine.link = Routine.link(from: linkText)
         model.update(routine)
         dismiss()
     }

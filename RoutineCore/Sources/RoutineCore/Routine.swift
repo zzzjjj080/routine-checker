@@ -3,10 +3,14 @@ import Foundation
 public struct Item: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var title: String
+    /// この項目と一緒に開くページ（ストレッチの YouTube など）。あれば行の右に「開く」ボタンが出る。
+    /// 前の版のデータには無いが、Optional なので無ければ nil で読める。
+    public var link: URL?
 
-    public init(id: UUID = UUID(), title: String) {
+    public init(id: UUID = UUID(), title: String, link: URL? = nil) {
         self.id = id
         self.title = title
+        self.link = link
     }
 }
 
@@ -94,8 +98,6 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
     public var leaveCheck: Bool
     /// 家を出た知らせを最後に出した日（1日1回まで）。
     public var leaveAlertedDay: DayKey?
-    /// 一緒に開きたいページ（寝る前のストレッチの YouTube など）。あれば一覧の札に「開く」ボタンが出る。
-    public var link: URL?
 
     public init(id: UUID = UUID(), name: String, items: [Item] = [], trigger: Trigger = .none,
                 style: RoutineStyle = RoutineStyle()) {
@@ -109,12 +111,14 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
         self.lastCompletedAt = nil
         self.leaveCheck = false
         self.leaveAlertedDay = nil
-        self.link = nil
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, items, trigger, style, checked, checkedDay, lastCompletedAt, leaveCheck, leaveAlertedDay, link
+        case id, name, items, trigger, style, checked, checkedDay, lastCompletedAt, leaveCheck, leaveAlertedDay
     }
+
+    /// 前の版（2026-12-06 の b24）はリンクをリスト全体に1つ持っていた。読むときに項目へ移す。
+    private enum LegacyKeys: String, CodingKey { case link }
 
     /// 後から足した項目は、前の版で保存したデータに無い。無ければ既定の値で読む（データを捨てない）。
     public init(from decoder: Decoder) throws {
@@ -129,7 +133,11 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
         lastCompletedAt = try c.decodeIfPresent(Date.self, forKey: .lastCompletedAt)
         leaveCheck = try c.decodeIfPresent(Bool.self, forKey: .leaveCheck) ?? false
         leaveAlertedDay = try c.decodeIfPresent(DayKey.self, forKey: .leaveAlertedDay)
-        link = try c.decodeIfPresent(URL.self, forKey: .link)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if let old = try legacy.decodeIfPresent(URL.self, forKey: .link),
+           !items.isEmpty, !items.contains(where: { $0.link != nil }) {
+            items[0].link = old
+        }
     }
 
     public init(name: String, text: String, trigger: Trigger = .none, style: RoutineStyle = RoutineStyle(),
@@ -175,20 +183,34 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
 
     // MARK: テキスト
 
-    /// 1行 = 1項目。空行は無視する。
-    public var text: String { items.map(\.title).joined(separator: "\n") }
+    /// 1行 = 1項目。空行は無視する。リンクのある項目は「名前 アドレス」の1行。
+    public var text: String {
+        items.map { item in item.link.map { "\(item.title) \($0.absoluteString)" } ?? item.title }
+            .joined(separator: "\n")
+    }
 
     /// 書き直したテキストを反映する。同じ名前の項目は ID とチェックを引き継ぐ。
+    /// 行の中のアドレスはその項目のリンクになる。アドレスだけの行は、すぐ上の項目のリンクにする。
     public mutating func setText(_ text: String) {
         var unused = items
         var next: [Item] = []
         for line in text.split(whereSeparator: \.isNewline) {
-            let title = line.trimmingCharacters(in: .whitespaces)
-            guard !title.isEmpty else { continue }
+            let (title, link) = Routine.splitLine(String(line))
+            if title.isEmpty {
+                guard let link else { continue }
+                if let last = next.indices.last, next[last].link == nil {
+                    next[last].link = link
+                } else {
+                    next.append(Item(title: Routine.isVideo(link) ? "動画" : "リンク", link: link))
+                }
+                continue
+            }
             if let i = unused.firstIndex(where: { $0.title == title }) {
-                next.append(unused.remove(at: i))
+                var item = unused.remove(at: i)
+                item.link = link
+                next.append(item)
             } else {
-                next.append(Item(title: title))
+                next.append(Item(title: title, link: link))
             }
         }
         items = next
@@ -197,9 +219,8 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
 
     /// 複製。書いた内容・きっかけ・見た目だけ写し、チェックと記録は持ち越さない。
     public func duplicated(name: String) -> Routine {
-        var copy = Routine(name: name, items: items.map { Item(title: $0.title) }, trigger: trigger, style: style)
+        var copy = Routine(name: name, items: items.map { Item(title: $0.title, link: $0.link) }, trigger: trigger, style: style)
         copy.leaveCheck = leaveCheck
-        copy.link = link
         return copy
     }
 
@@ -215,5 +236,27 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = url.host, host.contains(".") else { return nil }
         return url
+    }
+
+    /// YouTube のアドレスか（ボタンの絵を ▶ にする）。
+    public static func isVideo(_ url: URL) -> Bool {
+        let host = url.host?.lowercased() ?? ""
+        return host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be"
+    }
+
+    /// 1行を「名前」と「リンク」に分ける。行の中のアドレスらしい語（`://` を含むか www. / youtu.be/ などで始まる）を
+    /// 1つ取り出してリンクにし、残りを名前にする。アドレスが無ければリンクは nil。
+    public static func splitLine(_ line: String) -> (title: String, link: URL?) {
+        let words = line.split(whereSeparator: \.isWhitespace)
+        for word in words.reversed() {
+            let w = String(word)
+            let lower = w.lowercased()
+            let looksLikeURL = lower.contains("://")
+                || ["www.", "youtu.be/", "youtube.com/", "m.youtube.com/"].contains { lower.hasPrefix($0) }
+            guard looksLikeURL, let url = link(from: w) else { continue }
+            let rest = words.filter { $0.startIndex != word.startIndex }.joined(separator: " ")
+            return (rest, url)
+        }
+        return (line.trimmingCharacters(in: .whitespaces), nil)
     }
 }

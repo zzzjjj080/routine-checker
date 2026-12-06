@@ -96,19 +96,65 @@ final class LinkTests: XCTestCase {
         XCTAssertNil(Routine.link(from: "javascript:alert(1)"))
     }
 
+    func test行の後ろのアドレスはその項目のリンクになる() {
+        let r = Routine(name: "夜", text: "ストレッチ https://youtu.be/abc123\nなな")
+        XCTAssertEqual(r.items.map(\.title), ["ストレッチ", "なな"])
+        XCTAssertEqual(r.items[0].link?.absoluteString, "https://youtu.be/abc123")
+        XCTAssertNil(r.items[1].link)
+        XCTAssertEqual(r.text, "ストレッチ https://youtu.be/abc123\nなな")
+    }
+
+    func test全角の空白やhttpsなしでもよい() {
+        let r = Routine(name: "夜", text: "ストレッチ　youtu.be/abc")
+        XCTAssertEqual(r.items[0].title, "ストレッチ")
+        XCTAssertEqual(r.items[0].link?.absoluteString, "https://youtu.be/abc")
+    }
+
+    func testアドレスだけの行はすぐ上の項目のリンクにする() {
+        let r = Routine(name: "夜", text: "ストレッチ\nhttps://youtu.be/abc\nなな")
+        XCTAssertEqual(r.items.map(\.title), ["ストレッチ", "なな"])
+        XCTAssertEqual(r.items[0].link?.absoluteString, "https://youtu.be/abc")
+    }
+
+    func testアドレスでない語は名前のまま() {
+        let r = Routine(name: "朝", text: "薬 2錠\n水.com")
+        XCTAssertEqual(r.items.map(\.title), ["薬 2錠", "水.com"])
+        XCTAssertTrue(r.items.allSatisfy { $0.link == nil })
+    }
+
+    func testリンクを足してもチェックは残る() {
+        var r = Routine(name: "夜", text: "ストレッチ\nなな")
+        let day = DayKey(year: 2026, month: 12, day: 6)
+        r.toggle(r.items[0].id, on: day, at: Date())
+        r.setText("ストレッチ https://youtu.be/abc\nなな")
+        XCTAssertTrue(r.isChecked(r.items[0].id, on: day))
+        XCTAssertNotNil(r.items[0].link)
+    }
+
     func testリンクは保存して読み戻せ複製にも写る() throws {
-        var r = Routine(name: "寝る前", text: "ストレッチ")
-        r.link = Routine.link(from: "https://youtu.be/abc123")
+        let r = Routine(name: "寝る前", text: "ストレッチ https://youtu.be/abc123")
         let data = try JSONEncoder().encode(r)
-        XCTAssertEqual(try JSONDecoder().decode(Routine.self, from: data).link, r.link)
-        XCTAssertEqual(r.duplicated(name: "寝る前2").link, r.link)
+        XCTAssertEqual(try JSONDecoder().decode(Routine.self, from: data).items[0].link, r.items[0].link)
+        XCTAssertEqual(r.duplicated(name: "寝る前2").items[0].link, r.items[0].link)
+    }
+
+    func testリストに1つ持っていた前の版のリンクは最初の項目に移す() throws {
+        let r = Routine(name: "夜", text: "ストレッチ\nなな")
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(r)) as! [String: Any]
+        json["link"] = "https://youtu.be/abc"
+        let old = try JSONSerialization.data(withJSONObject: json)
+        let read = try JSONDecoder().decode(Routine.self, from: old)
+        XCTAssertEqual(read.items[0].link?.absoluteString, "https://youtu.be/abc")
+        XCTAssertNil(read.items[1].link)
     }
 
     func testリンクの無い前の版のデータも読める() throws {
         let r = Routine(name: "朝", text: "薬")
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(r)) as! [String: Any]
-        json.removeValue(forKey: "link")
+        var items = json["items"] as! [[String: Any]]
+        items[0].removeValue(forKey: "link")
+        json["items"] = items
         let old = try JSONSerialization.data(withJSONObject: json)
-        XCTAssertNil(try JSONDecoder().decode(Routine.self, from: old).link)
+        XCTAssertNil(try JSONDecoder().decode(Routine.self, from: old).items[0].link)
     }
 }

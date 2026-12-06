@@ -123,7 +123,7 @@ struct WeekdayPicker: View {
     }
 }
 
-/// ルーティンに貼ったリンク（YouTube など）を開く丸いボタン。
+/// 項目に貼ったリンク（YouTube など）を開く丸いボタン。
 /// YouTube のアドレスなら、入っていれば YouTube のアプリで開く（iOS がそう振り分ける）。
 struct RoutineLinkButton: View {
     let url: URL
@@ -131,10 +131,7 @@ struct RoutineLinkButton: View {
     var size: CGFloat = 44
     @Environment(\.openURL) private var openURL
 
-    private var isVideo: Bool {
-        let host = url.host?.lowercased() ?? ""
-        return host.hasSuffix("youtube.com") || host == "youtu.be"
-    }
+    private var isVideo: Bool { Routine.isVideo(url) }
 
     var body: some View {
         Button {

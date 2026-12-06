@@ -153,9 +153,6 @@ private struct RoutineRow: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if let link = routine.link {
-                    RoutineLinkButton(url: link, color: theme.accentColor)
-                }
             }
 
             // 下の段：いつ知らせるか・編集。それぞれの画面を直接開く

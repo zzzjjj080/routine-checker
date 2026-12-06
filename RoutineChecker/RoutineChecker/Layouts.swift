@@ -22,7 +22,7 @@ struct ChecklistLayout: View {
             let fits = row * n + spacing * (n - 1) + 32 <= geo.size.height + 0.5
             let rows = VStack(spacing: spacing) {
                 ForEach(Array(routine.items.enumerated()), id: \.element.id) { index, item in
-                    ChecklistRow(title: item.title, on: checked.contains(item.id),
+                    ChecklistRow(title: item.title, link: item.link, on: checked.contains(item.id),
                                  color: theme.tile(index), height: row) { onTap(item.id) }
                 }
             }
@@ -39,6 +39,7 @@ struct ChecklistLayout: View {
 
 private struct ChecklistRow: View {
     let title: String
+    let link: URL?
     let on: Bool
     let color: Color
     let height: CGFloat
@@ -47,6 +48,7 @@ private struct ChecklistRow: View {
     var body: some View {
         // 行が高いほど字も大きく（48pt で 17、96pt で 26 くらい）
         let size = min(26, max(17, height * 0.27))
+        let linkSize = min(52, height * 0.62)
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
@@ -59,6 +61,7 @@ private struct ChecklistRow: View {
                     .strikethrough(on)
                     .foregroundStyle(on ? Color.white : Color.primary)
                 Spacer(minLength: 0)
+                if link != nil { Color.clear.frame(width: linkSize) }  // 開くボタンの場所を空けておく
             }
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
@@ -69,5 +72,12 @@ private struct ChecklistRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(on ? "済み" : "まだ")
+        // 行のボタンの中に入れると押し分けられないので、上に重ねる
+        .overlay(alignment: .trailing) {
+            if let link {
+                RoutineLinkButton(url: link, color: on ? Color.white.opacity(0.3) : color, size: linkSize)
+                    .padding(.trailing, 14)
+            }
+        }
     }
 }
