@@ -94,6 +94,8 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
     public var leaveCheck: Bool
     /// 家を出た知らせを最後に出した日（1日1回まで）。
     public var leaveAlertedDay: DayKey?
+    /// 一緒に開きたいページ（寝る前のストレッチの YouTube など）。あれば一覧の札に「開く」ボタンが出る。
+    public var link: URL?
 
     public init(id: UUID = UUID(), name: String, items: [Item] = [], trigger: Trigger = .none,
                 style: RoutineStyle = RoutineStyle()) {
@@ -107,10 +109,11 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
         self.lastCompletedAt = nil
         self.leaveCheck = false
         self.leaveAlertedDay = nil
+        self.link = nil
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, items, trigger, style, checked, checkedDay, lastCompletedAt, leaveCheck, leaveAlertedDay
+        case id, name, items, trigger, style, checked, checkedDay, lastCompletedAt, leaveCheck, leaveAlertedDay, link
     }
 
     /// 後から足した項目は、前の版で保存したデータに無い。無ければ既定の値で読む（データを捨てない）。
@@ -126,6 +129,7 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
         lastCompletedAt = try c.decodeIfPresent(Date.self, forKey: .lastCompletedAt)
         leaveCheck = try c.decodeIfPresent(Bool.self, forKey: .leaveCheck) ?? false
         leaveAlertedDay = try c.decodeIfPresent(DayKey.self, forKey: .leaveAlertedDay)
+        link = try c.decodeIfPresent(URL.self, forKey: .link)
     }
 
     public init(name: String, text: String, trigger: Trigger = .none, style: RoutineStyle = RoutineStyle(),
@@ -195,6 +199,21 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
     public func duplicated(name: String) -> Routine {
         var copy = Routine(name: name, items: items.map { Item(title: $0.title) }, trigger: trigger, style: style)
         copy.leaveCheck = leaveCheck
+        copy.link = link
         return copy
+    }
+
+    // MARK: リンク
+
+    /// 貼り付けた文字をリンクにする。前後の空白や改行は取り、`https://` が無ければ足す。
+    /// 空なら nil（リンクを外す）。ページのアドレスとして読めない文字も nil。
+    public static func link(from text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }
+        let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: withScheme),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host, host.contains(".") else { return nil }
+        return url
     }
 }

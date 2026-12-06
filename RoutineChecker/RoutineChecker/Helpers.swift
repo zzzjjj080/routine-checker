@@ -122,3 +122,34 @@ struct WeekdayPicker: View {
         }
     }
 }
+
+/// ルーティンに貼ったリンク（YouTube など）を開く丸いボタン。
+/// YouTube のアドレスなら、入っていれば YouTube のアプリで開く（iOS がそう振り分ける）。
+struct RoutineLinkButton: View {
+    let url: URL
+    let color: Color
+    var size: CGFloat = 44
+    @Environment(\.openURL) private var openURL
+
+    private var isVideo: Bool {
+        let host = url.host?.lowercased() ?? ""
+        return host.hasSuffix("youtube.com") || host == "youtu.be"
+    }
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            openURL(url)
+        } label: {
+            Image(systemName: isVideo ? "play.fill" : "link")
+                .font(.system(size: size * 0.4, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(color, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isVideo ? "動画を開く" : "リンクを開く")
+        .accessibilityIdentifier("routineLink")
+    }
+}

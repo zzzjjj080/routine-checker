@@ -76,3 +76,39 @@ final class RoutineTests: XCTestCase {
         XCTAssertEqual(Theme.theme(id: 999).id, 0)
     }
 }
+
+final class LinkTests: XCTestCase {
+    func test貼り付けたYouTubeのアドレスをそのまま使う() {
+        let url = Routine.link(from: "  https://youtu.be/abc123?si=xyz \n")
+        XCTAssertEqual(url?.absoluteString, "https://youtu.be/abc123?si=xyz")
+    }
+
+    func testhttpsが無ければ足す() {
+        XCTAssertEqual(Routine.link(from: "www.youtube.com/watch?v=abc")?.absoluteString,
+                       "https://www.youtube.com/watch?v=abc")
+    }
+
+    func test空やアドレスでない文字はリンクにしない() {
+        XCTAssertNil(Routine.link(from: ""))
+        XCTAssertNil(Routine.link(from: "   "))
+        XCTAssertNil(Routine.link(from: "ストレッチ"))
+        XCTAssertNil(Routine.link(from: "寝る前 の動画"))
+        XCTAssertNil(Routine.link(from: "javascript:alert(1)"))
+    }
+
+    func testリンクは保存して読み戻せ複製にも写る() throws {
+        var r = Routine(name: "寝る前", text: "ストレッチ")
+        r.link = Routine.link(from: "https://youtu.be/abc123")
+        let data = try JSONEncoder().encode(r)
+        XCTAssertEqual(try JSONDecoder().decode(Routine.self, from: data).link, r.link)
+        XCTAssertEqual(r.duplicated(name: "寝る前2").link, r.link)
+    }
+
+    func testリンクの無い前の版のデータも読める() throws {
+        let r = Routine(name: "朝", text: "薬")
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(r)) as! [String: Any]
+        json.removeValue(forKey: "link")
+        let old = try JSONSerialization.data(withJSONObject: json)
+        XCTAssertNil(try JSONDecoder().decode(Routine.self, from: old).link)
+    }
+}

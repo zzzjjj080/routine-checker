@@ -118,40 +118,45 @@ private struct RoutineRow: View {
         let theme = Theme.theme(id: routine.style.themeID)
         let done = routine.checkedIDs(on: today).count
         VStack(alignment: .leading, spacing: 14) {
-            // 上の段：名前と進み具合。押すとリストを開く
-            Button {
-                tapped += 1
-                onOpen()
-            } label: {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(routine.name)
-                            .font(.title2.bold())
-                            .foregroundStyle(Color.primary)
-                            .lineLimit(1)
-                        Text(routine.items.isEmpty ? "やることがまだありません"
-                             : routine.items.prefix(3).map(\.title).joined(separator: "・") + (routine.items.count > 3 ? "…" : ""))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+            // 上の段：名前と進み具合。押すとリストを開く。リンクがあれば右端に開くボタン
+            HStack(spacing: 12) {
+                Button {
+                    tapped += 1
+                    onOpen()
+                } label: {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(routine.name)
+                                .font(.title2.bold())
+                                .foregroundStyle(Color.primary)
+                                .lineLimit(1)
+                            Text(routine.items.isEmpty ? "やることがまだありません"
+                                 : routine.items.prefix(3).map(\.title).joined(separator: "・") + (routine.items.count > 3 ? "…" : ""))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if routine.isComplete(on: today) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 34))
+                                .foregroundStyle(.green)
+                                .accessibilityLabel("今日はそろった")
+                        } else {
+                            Text("\(done)/\(routine.items.count)")
+                                .font(.title3.monospacedDigit().bold())
+                                .foregroundStyle(theme.accentColor)
+                        }
+                        Image(systemName: "chevron.right").font(.body.bold()).foregroundStyle(.tertiary)
                     }
-                    Spacer(minLength: 0)
-                    if routine.isComplete(on: today) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 34))
-                            .foregroundStyle(.green)
-                            .accessibilityLabel("今日はそろった")
-                    } else {
-                        Text("\(done)/\(routine.items.count)")
-                            .font(.title3.monospacedDigit().bold())
-                            .foregroundStyle(theme.accentColor)
-                    }
-                    Image(systemName: "chevron.right").font(.body.bold()).foregroundStyle(.tertiary)
+                    .padding(.leading, 6)
+                    .contentShape(Rectangle())
                 }
-                .padding(.leading, 6)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                if let link = routine.link {
+                    RoutineLinkButton(url: link, color: theme.accentColor)
+                }
             }
-            .buttonStyle(.plain)
 
             // 下の段：いつ知らせるか・編集。それぞれの画面を直接開く
             HStack(spacing: 10) {

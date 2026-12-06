@@ -71,6 +71,11 @@ struct RoutineView: View {
         .navigationTitle(routine.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let link = routine.link {
+                ToolbarItem(placement: .topBarTrailing) {
+                    RoutineLinkButton(url: link, color: theme.accentColor, size: 32)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Haptics.tap(); showTrigger = true } label: { Image(systemName: "bell") }
                     .accessibilityLabel("いつ知らせるか")
