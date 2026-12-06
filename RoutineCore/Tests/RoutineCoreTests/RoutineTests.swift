@@ -158,3 +158,28 @@ final class LinkTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Routine.self, from: old).items[0].link)
     }
 }
+
+final class LinkKindTests: XCTestCase {
+    private func kind(_ s: String) -> LinkKind { LinkKind(URL(string: s)!) }
+
+    func testアドレスから行き先を決める() {
+        XCTAssertEqual(kind("https://youtu.be/abc"), .youtube)
+        XCTAssertEqual(kind("https://www.youtube.com/watch?v=abc"), .youtube)
+        XCTAssertEqual(kind("https://m.youtube.com/shorts/abc"), .youtube)
+        XCTAssertEqual(kind("https://www.instagram.com/p/abc/"), .instagram)
+        XCTAssertEqual(kind("https://vt.tiktok.com/abc/"), .tiktok)
+        XCTAssertEqual(kind("https://x.com/a/status/1"), .x)
+        XCTAssertEqual(kind("https://open.spotify.com/track/abc"), .spotify)
+        XCTAssertEqual(kind("https://music.apple.com/jp/album/abc"), .appleMusic)
+        XCTAssertEqual(kind("https://podcasts.apple.com/jp/podcast/abc"), .podcast)
+        XCTAssertEqual(kind("https://maps.app.goo.gl/abc"), .maps)
+        XCTAssertEqual(kind("https://www.google.com/maps/place/abc"), .maps)
+        XCTAssertEqual(kind("https://amzn.asia/d/abc"), .amazon)
+    }
+
+    func test似た名前の別のサイトは一般のリンク() {
+        XCTAssertEqual(kind("https://notyoutube.com/abc"), .web)
+        XCTAssertEqual(kind("https://www.google.com/search?q=maps"), .web)
+        XCTAssertEqual(kind("https://example.com/"), .web)
+    }
+}

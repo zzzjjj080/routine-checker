@@ -123,30 +123,85 @@ struct WeekdayPicker: View {
     }
 }
 
-/// 項目に貼ったリンク（YouTube など）を開く丸いボタン。
-/// YouTube のアドレスなら、入っていれば YouTube のアプリで開く（iOS がそう振り分ける）。
+/// 項目に貼ったリンクを開くボタン。行き先に合わせた印を出す（YouTube なら赤い角丸に白い再生マーク）。
+/// 入っていれば iOS がそのアプリで開く。`color` は行き先の分からないリンクのときの色。
 struct RoutineLinkButton: View {
     let url: URL
     let color: Color
     var size: CGFloat = 44
     @Environment(\.openURL) private var openURL
 
-    private var isVideo: Bool { Routine.isVideo(url) }
-
     var body: some View {
+        let kind = LinkKind(url)
         Button {
             Haptics.tap()
             openURL(url)
         } label: {
-            Image(systemName: isVideo ? "play.fill" : "link")
-                .font(.system(size: size * 0.4, weight: .bold))
-                .foregroundStyle(.white)
+            LinkMark(kind: kind, fallback: color, size: size)
                 .frame(width: size, height: size)
-                .background(color, in: Circle())
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isVideo ? "動画を開く" : "リンクを開く")
+        .accessibilityLabel(kind.openLabel)
         .accessibilityIdentifier("routineLink")
+    }
+}
+
+/// 行き先ごとの印。ロゴそのものは使わず、色と SF Symbols で「それっぽく」見せる。
+struct LinkMark: View {
+    let kind: LinkKind
+    let fallback: Color
+    let size: CGFloat
+
+    private func symbol(_ name: String, _ scale: CGFloat = 0.42) -> some View {
+        Image(systemName: name)
+            .font(.system(size: size * scale, weight: .bold))
+            .foregroundStyle(.white)
+    }
+
+    private func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
+
+    var body: some View {
+        switch kind {
+        case .youtube:
+            // 横長の赤い角丸に白い三角
+            RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
+                .fill(rgb(255, 0, 0))
+                .frame(width: size, height: size * 0.7)
+                .overlay(symbol("play.fill", 0.36))
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+        case .instagram:
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(LinearGradient(colors: [rgb(254, 218, 117), rgb(250, 126, 30), rgb(214, 41, 118), rgb(150, 47, 191), rgb(79, 91, 213)],
+                                     startPoint: .bottomLeading, endPoint: .topTrailing))
+                .frame(width: size * 0.86, height: size * 0.86)
+                .overlay(symbol("camera", 0.4))
+        case .tiktok:
+            Circle().fill(Color.black)
+                .overlay(symbol("music.note", 0.46).shadow(color: rgb(37, 244, 238), radius: 0, x: -1.5, y: -1.5)
+                    .shadow(color: rgb(254, 44, 85), radius: 0, x: 1.5, y: 1.5))
+        case .x:
+            Circle().fill(Color.black)
+                .overlay(Text("𝕏").font(.system(size: size * 0.48, weight: .bold)).foregroundStyle(.white))
+        case .spotify:
+            Circle().fill(rgb(30, 215, 96)).overlay(symbol("waveform", 0.44))
+        case .appleMusic:
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(LinearGradient(colors: [rgb(250, 87, 113), rgb(250, 35, 59)], startPoint: .top, endPoint: .bottom))
+                .frame(width: size * 0.86, height: size * 0.86)
+                .overlay(symbol("music.note", 0.44))
+        case .podcast:
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(LinearGradient(colors: [rgb(243, 119, 253), rgb(135, 41, 210)], startPoint: .top, endPoint: .bottom))
+                .frame(width: size * 0.86, height: size * 0.86)
+                .overlay(symbol("mic.fill", 0.42))
+        case .maps:
+            Circle().fill(rgb(52, 168, 83)).overlay(symbol("map.fill", 0.42))
+        case .amazon:
+            Circle().fill(rgb(35, 47, 62))
+                .overlay(Image(systemName: "cart.fill").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(rgb(255, 153, 0)))
+        case .web:
+            Circle().fill(fallback).overlay(symbol("link", 0.4))
+        }
     }
 }

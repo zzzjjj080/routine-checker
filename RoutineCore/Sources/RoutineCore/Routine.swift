@@ -201,7 +201,7 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
                 if let last = next.indices.last, next[last].link == nil {
                     next[last].link = link
                 } else {
-                    next.append(Item(title: Routine.isVideo(link) ? "動画" : "リンク", link: link))
+                    next.append(Item(title: LinkKind(link).defaultTitle, link: link))
                 }
                 continue
             }
@@ -236,12 +236,6 @@ public struct Routine: Codable, Hashable, Identifiable, Sendable {
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = url.host, host.contains(".") else { return nil }
         return url
-    }
-
-    /// YouTube のアドレスか（ボタンの絵を ▶ にする）。
-    public static func isVideo(_ url: URL) -> Bool {
-        let host = url.host?.lowercased() ?? ""
-        return host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be"
     }
 
     /// 1行を「名前」と「リンク」に分ける。行の中のアドレスらしい語（`://` を含むか www. / youtu.be/ などで始まる）を
