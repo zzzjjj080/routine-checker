@@ -29,7 +29,7 @@ final class Notifier {
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
     }
 
-    func replace(with plan: [PlannedNotification], routines: [Routine], resetTime: TimeOfDay,
+    func replace(with plan: [PlannedNotification], routines: [Routine], resetTime: TimeOfDay, isHome: Bool,
                  badgeNow: Int, badgeChanges: [(date: Date, count: Int)]) async {
         let pending = await center.pendingNotificationRequests()
         let old = pending.map(\.identifier).filter { !$0.hasPrefix(Self.snoozePrefix) }
@@ -53,7 +53,7 @@ final class Notifier {
             guard let routine = routines.first(where: { $0.id == p.routineID }) else { continue }
             let day = calendar.routineDay(of: p.date, resetAt: resetTime)
             let content = Self.content(for: routine, on: day)
-            content.badge = NSNumber(value: badge.count(routines, at: p.date))
+            content.badge = NSNumber(value: badge.count(routines, at: p.date, isHome: isHome))
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: p.date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: trigger))

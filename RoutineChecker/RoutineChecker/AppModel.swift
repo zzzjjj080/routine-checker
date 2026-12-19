@@ -180,7 +180,9 @@ final class AppModel: ObservableObject {
     // MARK: 保存・通知
 
     /// いまアイコンに出す数字。
-    var badgeCount: Int { Badge(calendar: .current, resetTime: data.resetTime).count(data.routines, at: Date()) }
+    /// 家の外にいる間は 0（家の場所を決めていなければ、家にいる扱い）。
+    var badgeCount: Int { Badge(calendar: .current, resetTime: data.resetTime).count(data.routines, at: Date(), isHome: badgeAtHome) }
+    private var badgeAtHome: Bool { data.home == nil || isHome }
 
     private func save() {
         guard let raw = try? data.encoded() else { return }
@@ -196,9 +198,11 @@ final class AppModel: ObservableObject {
         let routines = data.routines
         let reset = data.resetTime
         let badge = Badge(calendar: .current, resetTime: reset)
-        let changes = badge.changes(routines, after: now)
-        let current = badge.count(routines, at: now)
-        Task { await notifier.replace(with: plan, routines: routines, resetTime: reset,
+        // 家の出入りでは起こされて、ここで数字を出し直す。それまでは今の居場所のまま数字の変わり目を置く
+        let atHome = badgeAtHome
+        let changes = badge.changes(routines, after: now, isHome: atHome)
+        let current = badge.count(routines, at: now, isHome: atHome)
+        Task { await notifier.replace(with: plan, routines: routines, resetTime: reset, isHome: atHome,
                                       badgeNow: current, badgeChanges: changes) }
     }
 }

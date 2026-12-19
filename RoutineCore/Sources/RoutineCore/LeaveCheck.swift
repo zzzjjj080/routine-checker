@@ -96,6 +96,7 @@ public struct LeaveCheck: Sendable {
 /// ホーム画面のアイコンに出す数字：今日始まっていて、まだそろっていないリストの数（項目の数ではない）。
 ///
 /// 通知なしのリストは数えない（いつ始まるか決まっていないので、ずっと数字が残ってしまう）。
+/// 家の外にいる間は数字を出さない（`isHome` が false なら 0）。家の場所を決めていないときは家にいる扱いで渡す。
 /// アプリが閉じていても数字が変わるよう、変わる時刻（リストが始まる時刻・区切りの時刻）も出す。
 public struct Badge: Sendable {
     public var calendar: Calendar
@@ -106,7 +107,8 @@ public struct Badge: Sendable {
         self.resetTime = resetTime
     }
 
-    public func count(_ routines: [Routine], at now: Date) -> Int {
+    public func count(_ routines: [Routine], at now: Date, isHome: Bool = true) -> Int {
+        guard isHome else { return 0 }
         let day = calendar.routineDay(of: now, resetAt: resetTime)
         let start = DayStart(calendar: calendar, resetTime: resetTime)
         return routines.reduce(0) { sum, r in
@@ -116,7 +118,7 @@ public struct Badge: Sendable {
     }
 
     /// `now` より後で数字が変わる時刻と、その時の数字。`days` 日先まで、多くて `limit` 件。
-    public func changes(_ routines: [Routine], after now: Date, days: Int = 2, limit: Int = 12) -> [(date: Date, count: Int)] {
+    public func changes(_ routines: [Routine], after now: Date, isHome: Bool = true, days: Int = 2, limit: Int = 12) -> [(date: Date, count: Int)] {
         let start = DayStart(calendar: calendar, resetTime: resetTime)
         let today = calendar.routineDay(of: now, resetAt: resetTime)
         var moments: Set<Date> = []
@@ -126,9 +128,9 @@ public struct Badge: Sendable {
             for r in routines { if let s = start.startDate(of: r.trigger, on: day) { moments.insert(s) } }
         }
         var result: [(date: Date, count: Int)] = []
-        var last = count(routines, at: now)
+        var last = count(routines, at: now, isHome: isHome)
         for m in moments.filter({ $0 > now }).sorted() {
-            let c = count(routines, at: m)
+            let c = count(routines, at: m, isHome: isHome)
             if c != last { result.append((m, c)); last = c }
         }
         return Array(result.prefix(limit))

@@ -109,6 +109,13 @@ final class BadgeTests: XCTestCase {
         XCTAssertEqual(badge.count([morning, evening], at: at(16, 19)), 2)
     }
 
+    /// 家の外では、始まっていてそろっていないリストがあっても数字を出さない
+    func test家の外では0() {
+        XCTAssertEqual(badge.count([morning, evening], at: at(16, 19), isHome: false), 0)
+        XCTAssertEqual(badge.count([morning, evening], at: at(16, 19), isHome: true), 2)
+        XCTAssertTrue(badge.changes([morning, evening], after: at(16, 6), isHome: false).isEmpty)
+    }
+
     func test一部済んでも1_全部そろえば0() {
         var r = morning
         let day = cal.routineDay(of: at(16, 7), resetAt: TimeOfDay(3))
